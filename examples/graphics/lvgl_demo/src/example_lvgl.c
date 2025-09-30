@@ -29,6 +29,7 @@
 #include "examples/lv_examples.h"
 #include "lv_vendor.h"
 #include "board_com_api.h"
+#include "cattle_ai_tracker_app.h"
 /***********************************************************
 *************************micro define***********************
 ***********************************************************/
@@ -52,22 +53,29 @@
  */
 void user_main(void)
 {
+    printf("LVGL Demo: Starting initialization...\n");
+
     /* basic init */
     tal_log_init(TAL_LOG_LEVEL_DEBUG, 4096, (TAL_LOG_OUTPUT_CB)tkl_log_output);
 
     /*hardware register*/
     board_register_hardware();
+    printf("LVGL Demo: Hardware registered\n");
 
     lv_vendor_init(DISPLAY_NAME);
+    printf("LVGL Demo: LVGL vendor initialized\n");
 
-    lv_vendor_disp_lock();
+    /* Start LVGL task scheduler first */
+    lv_vendor_start(5, 1024 * 8);
+    printf("LVGL Demo: LVGL task scheduler started\n");
 
-    lv_demo_widgets();
-    // lv_demo_benchmark();
-    
-    lv_vendor_disp_unlock();
+    /* Wait a moment for LVGL to initialize */
+    tal_system_sleep(100);
 
-    lv_vendor_start(5, 1024*8);
+    /* Initialize and start the Cattle AI Tracker app */
+    printf("LVGL Demo: Starting Cattle AI Tracker app...\n");
+    lv_demo_cattle_ai_tracker();
+    printf("LVGL Demo: Cattle AI Tracker app initialized successfully\n");
 }
 
 /**
@@ -99,12 +107,14 @@ static THREAD_HANDLE ty_app_thread = NULL;
  */
 static void tuya_app_thread(void *arg)
 {
-    (void) arg;
+    (void)arg;
 
     user_main();
 
-    tal_thread_delete(ty_app_thread);
-    ty_app_thread = NULL;
+    /* Keep the thread alive to allow LVGL to continue running */
+    while (1) {
+        tal_system_sleep(100);
+    }
 }
 
 void tuya_app_main(void)
